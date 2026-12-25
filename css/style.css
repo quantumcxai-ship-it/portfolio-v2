@@ -16,7 +16,11 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .frame { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0; will-change: transform }
 .frame.glide { transition: transform var(--glide) cubic-bezier(.65,0,.35,1), --mt var(--glide) cubic-bezier(.65,0,.35,1), --m0 var(--glide) cubic-bezier(.65,0,.35,1), --mb var(--glide) cubic-bezier(.65,0,.35,1), --ms var(--glide) cubic-bezier(.65,0,.35,1) }
 .frame > * { position: absolute }
-.plate, .cut { left: 0; top: -73.125px; width: 1440px; height: 956.25px }
+.plate { left: 0; top: -73.125px; width: 1440px; height: 956.25px; transform-origin: 896px 545px }
+.cut { left: 470px; top: -8px; width: 599px; height: 898.5px; transform-origin: 426px 480px }   /* both scale around his laptop */
+.plate img, .cut img, .cut canvas { position: absolute; inset: 0; width: 100%; height: 100% }
+.cut canvas { opacity: 0 }
+.cut.live canvas { opacity: 1 } .cut.live img { opacity: 0 }
 .plate { --o: 73.125px; --ob: 73.125px }
 .wm { z-index: 3; left: 0; top: 0; width: 1440px; height: 260px }
 .wm svg, .m-wm svg { display: block; width: 100%; height: 100%; overflow: visible }

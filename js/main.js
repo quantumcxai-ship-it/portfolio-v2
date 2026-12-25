@@ -18,6 +18,7 @@
   const mb = $('.m-badge'); mb.append($('.frame > .badge').cloneNode(true));
   const badges = $$('.badge'), wms = $$('.wm, .m-wm'), scripts = $$('.script');
   const OUT = 'cubic-bezier(.2,.8,.2,1)', IN = 'cubic-bezier(.5,0,.75,0)';
+  const DIVE = 2.55;   // seconds into the camera clip where the laptop floats alone, at the angle he holds his
   const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
   const raf = () => new Promise(r => requestAnimationFrame(r));
   const anim = (el, kf, duration, o = {}) => { const a = el.animate(kf, { duration: RM ? 0 : duration, easing: OUT, fill: 'both', ...o, delay: RM ? 0 : o.delay || 0 }); return a; };
@@ -60,6 +61,26 @@
     frame.classList.toggle('d-fade', !mob); frame.classList.toggle('m-fade', mob);
     frame.classList.toggle('m-case', m === 'case'); stage.classList.toggle('m-case', m === 'case');
   }
+
+  /* ---- the man: a video with his colours on the left half and his outline on the right, joined here ---- */
+  const man = (() => {
+    const off = { play() {}, stop() {} }; if (RM) return off;
+    const cv = $('.cut canvas'), gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return off;
+    const pr = gl.createProgram();
+    [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'],
+     [gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D t;void main(){float x=clamp(u.x*.5,.0005,.4995);float a=smoothstep(.03,.97,texture2D(t,vec2(x+.5,u.y)).g);gl_FragColor=vec4(min(texture2D(t,vec2(x,u.y)).rgb,vec3(a)),a);}']
+    ].forEach(([k, src]) => { const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(pr, s); });
+    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return off; gl.useProgram(pr);
+    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+    const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
+    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
+    const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.src = 'video/character.mp4';
+    cv.addEventListener('webglcontextlost', () => { cut.classList.remove('live'); v.pause(); });   // the still picture takes over
+    let id = 0;
+    const draw = () => { id = 0; if (v.paused || gl.isContextLost()) return; if (v.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3); cut.classList.add('live'); } id = requestAnimationFrame(draw); };
+    return { play() { v.play().then(() => { if (!id) draw(); }, () => {}); }, stop() { v.pause(); } };
+  })();
 
   /* ---- hero ---- */
   const sway = () => { if (!RM) badges.forEach(b => b.animate([{ transform: 'rotate(-1.1deg)' }, { transform: 'rotate(1.1deg)' }], { duration: 3200, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' })); };
@@ -118,17 +139,22 @@
     heroOut(); await wait(330);
     let played = false;
     if (!RM && transReady) {
-      trans.currentTime = 0; trans.style.opacity = 1;
+      // Move in on his laptop until it sits where the clip's laptop is, then let the clip take over.
+      clear(cut); clear(plate);
+      anim(cut, [{ transform: 'none' }, { transform: 'translate(-34px,-27px) scale(1.9)' }], 640, { easing: 'cubic-bezier(.6,0,.6,1)' });
+      anim(plate, [{ transform: 'none' }, { transform: 'scale(1.5)' }], 640, { easing: 'cubic-bezier(.6,0,.6,1)' });
+      await wait(500);
       const ok = await Promise.race([trans.play().then(() => true, () => false), wait(700).then(() => false)]);
       if (ok) {
         played = true;
-        await raf(); await raf(); plate.style.visibility = 'hidden';
-        clear(cut); anim(cut, [{ opacity: 1 }, { opacity: 0 }], 260, { easing: 'ease-out' });
+        trans.playbackRate = .5; trans.style.opacity = 1;
+        await anim(trans, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: 'linear', fill: 'none' }).finished;
+        plate.style.visibility = 'hidden'; cut.style.opacity = 0;
         root.style.setProperty('--glide', '1.6s'); frame.classList.add('glide'); place('case');
         const t0 = performance.now();
         while (!trans.ended && performance.now() - t0 < 4500) {
           const p = trans.currentTime / trans.duration; if (p >= .995) break;
-          trans.playbackRate = Math.max(1.2, 1.8 + 2.4 * Math.sin(Math.PI * Math.min(p * 1.08, 1)));
+          trans.playbackRate = Math.max(1.2, 1.2 + 1.7 * Math.sin(Math.PI * Math.min((p - .5) * 2.1, 1)));
           await raf();
         }
       }
@@ -137,7 +163,7 @@
     clear(casePlate);
     if (played) casePlate.style.opacity = 1;
     else { if (!RM) { root.style.setProperty('--glide', '.6s'); frame.classList.add('glide'); } place('case'); casePlate.style.opacity = 1; anim(casePlate, [{ opacity: 0 }, { opacity: 1 }], 500, { fill: 'none' }); await wait(500); }
-    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(cut); cut.style.opacity = 0;
+    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(plate); clear(cut); cut.style.opacity = 0; man.stop(); trans.currentTime = DIVE;
     mode = 'case'; body.classList.add('is-case');
     clear(screen); screen.style.opacity = 1; flashTo(.55, 600);
     videos.forEach(clear); anim(videos[cur], [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], 700);
@@ -158,7 +184,7 @@
     caseOut(); videos.forEach(v => v.pause()); anim(screen, [{ opacity: 1 }, { opacity: 0 }], 300); screen.style.opacity = 0;
     await wait(300); body.classList.remove('is-case'); mode = 'hero';
     root.style.setProperty('--glide', '.9s'); if (!RM) frame.classList.add('glide'); place('hero');
-    plate.style.visibility = ''; cut.style.opacity = ''; anim(cut, [{ opacity: 0 }, { opacity: 1 }], 700, { delay: 150, fill: 'backwards' });
+    man.play(); plate.style.visibility = ''; cut.style.opacity = ''; anim(cut, [{ opacity: 0 }, { opacity: 1 }], 700, { delay: 150, fill: 'backwards' });
     casePlate.style.opacity = 0; anim(casePlate, [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(12px)' }], 800, { easing: 'cubic-bezier(.65,0,.35,1)', fill: 'none' });
     anim(plate, [{ transform: 'scale(1.12)', filter: 'blur(8px)' }, { transform: 'none', filter: 'blur(0)' }], 900, { fill: 'none' });
     await wait(250); heroIn(); await wait(1000);
@@ -186,15 +212,15 @@
   });
   $('.t1').onclick = $('.logo').onclick = toHero; $('.t2').onclick = () => toCase(); $('.next').onclick = next; prev.onclick = back;
   addEventListener('resize', () => { frame.classList.remove('glide'); place(mode); });
-  document.addEventListener('visibilitychange', () => { if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : videos[cur].play().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (mode === 'hero' && !document.hidden) man.play(); if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : videos[cur].play().catch(() => {}); });
 
   /* ---- start ---- */
-  fill(0); place('hero');
+  fill(0); place('hero'); man.play();
   if (!RM) {   // The move has a single keyframe, so fetch it whole; streaming it would stutter.
-    const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { transReady = true; load(0); }, { once: true });
+    const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { trans.addEventListener('seeked', () => { transReady = true; load(0); }, { once: true }); trans.currentTime = DIVE; }, { once: true });
     fetch(src).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => trans.src = URL.createObjectURL(b)).catch(() => { trans.src = src; }).finally(() => trans.load());
   }
-  const pics = [plate, cut].map(i => i.decode().catch(() => {}));
+  const pics = $$('.plate img, .cut img').map(i => i.decode().catch(() => {}));
   Promise.race([Promise.all([document.fonts.ready, ...pics]), new Promise(r => setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { place(mode); enter(); }));
   setTimeout(enter, 4000);
 })();

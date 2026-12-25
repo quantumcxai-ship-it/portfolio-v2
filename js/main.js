@@ -136,8 +136,35 @@
     prev.classList.toggle('dim', i === 0);
   }
   const load = i => { const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
-  function playOnly(i) { videos.forEach((v, k) => { if (k !== i) v.pause(); }); load(i); const v = videos[i]; try { v.currentTime = 0; } catch {} if (RM) return; const go = () => v.play().catch(() => {}); go();
-    setTimeout(() => { if (mode === 'case' && cur === i && v.paused && !document.hidden) go(); }, 700); }
+  /* One download at a time: the video on screen gets the whole connection, the next one starts once it is in,
+     and half-loaded ones nobody is watching are let go. */
+  const whole = v => v.buffered.length > 0 && v.buffered.start(0) < .2 && v.buffered.end(v.buffered.length - 1) >= v.duration - .3;
+  let turn = 0;
+  function queue(i) {
+    const mine = ++turn, next = (i + 1) % videos.length;
+    setTimeout(() => { if (mine === turn) videos.forEach((v, k) => { if (k !== i && v.preload === 'auto' && !whole(v)) { v.preload = 'none'; v.removeAttribute('src'); v.load(); v.src = `video/${SITES[k].id}.mp4`; } }); }, 450);
+    const look = () => { if (mine !== turn || mode !== 'case') return; whole(videos[i]) || (videos[i].readyState > 2 && videos[i].networkState === 1) ? load(next) : setTimeout(look, 250); };
+    setTimeout(look, 600);
+  }
+  function playOnly(i) { videos.forEach((v, k) => { if (k !== i) v.pause(); }); load(i); const v = videos[i]; try { v.currentTime = 0; } catch {} if (!RM) playWhenLoaded(i); }
+  /* A video holds on its still picture until enough has arrived to play through. If it runs dry later, it waits once
+     and refills, instead of stopping every moment. Some phones load nothing until asked to play, hence the time limits. */
+  let hold = 0;
+  function playWhenLoaded(i) {
+    const v = videos[i], mine = ++hold, t0 = performance.now(); let got = -1, since = t0, first = -1;
+    const ahead = () => { for (let k = 0; k < v.buffered.length; k++) if (v.buffered.start(k) <= v.currentTime + .1 && v.buffered.end(k) > v.currentTime) return v.buffered.end(k) - v.currentTime; return 0; };
+    const check = () => {
+      if (mine !== hold || mode !== 'case' || cur !== i) return;
+      const now = performance.now(), a = ahead(), left = (v.duration || 1e9) - v.currentTime; if (first < 0) first = a; if (a > got + .05) { got = a; since = now; }
+      const rate = now - t0 < 700 ? 0 : (a - first) / ((now - t0) / 1000);   // seconds of video arriving each second, not counting what was already here
+      const full = v.networkState === 1 && v.readyState > 2 && a >= 2;   // the browser has all it wants for now and stopped asking
+      const enough = full || a >= left - .2 || (a >= 2 && a + rate * a * .8 >= left);
+      if (!document.hidden && (enough || (now - since > 2500 && v.networkState !== 2) || now - t0 > 12000)) { v.play().then(() => { if (v.paused) setTimeout(check, 300); }, () => setTimeout(check, 700)); return; }
+      setTimeout(check, 120);
+    };
+    v.onwaiting = () => { if (mine === hold && !v.paused && !v.seeking && v.readyState < 3 && ahead() < .3 && performance.now() - t0 > 500 && v.currentTime < v.duration - .5) { v.pause(); playWhenLoaded(i); } };
+    check();
+  }
   function caseIn(first) {
     clear(ticket); anim(ticket, [{ opacity: 0, transform: 'translateY(-60px) rotate(-6deg)' }, { opacity: 1, transform: 'translateY(6px) rotate(1.2deg)', offset: .7 }, { opacity: 1, transform: 'none' }], 800, { delay: first ? 150 : 0 });
     [...desc.children].forEach((c, k) => { clear(c); anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 600, { delay: (first ? 250 : 80) + k * 70 }).finished.then(a => { c.style.opacity = 1; a.cancel(); }, () => {}); });
@@ -183,7 +210,7 @@
     mode = 'case'; body.classList.add('is-case');
     clear(screen); screen.style.opacity = 1; flashTo(.55, 600);
     videos.forEach(clear); anim(videos[cur], [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], 700);
-    playOnly(cur); caseIn(true); load(cur + 1);
+    playOnly(cur); caseIn(true); queue(cur);
     await wait(700); frame.classList.remove('glide'); body.classList.remove('busy'); busy = false;
   }
   async function swapTo(n) {
@@ -192,7 +219,7 @@
     anim(old, [{ opacity: 1 }, { opacity: 0 }], 350); await caseOut(); old.pause();
     cur = n; fill(n); if (small()) place('case');
     flashTo(.35, 420); clear(videos[n]); anim(videos[n], [{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'none' }], 500);
-    playOnly(n); caseIn(false); load(n + 1);
+    playOnly(n); caseIn(false); queue(n);
     await wait(520); busy = false;
   }
   async function toHero(end) {   // end: scrolled back up, so he is still looking at the laptop
@@ -248,7 +275,7 @@
   });
   $('.t1').onclick = $('.logo').onclick = () => toHero(); $('.t2').onclick = () => toCase(); $('.next').onclick = next; prev.onclick = back;
   addEventListener('resize', () => { frame.classList.remove('glide'); place(mode); });
-  document.addEventListener('visibilitychange', () => { if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : videos[cur].play().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : playWhenLoaded(cur); });
 
   /* ---- start ---- */
   fill(0); place('hero');

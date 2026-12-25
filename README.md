@@ -8,4 +8,4 @@ Plain HTML, CSS and JavaScript with no build step. Every push to `main` updates 
 
 Design based on "Haldoren" from MotionSites.
 
-The man on the opening screen is `video/character.mp4`: his colours on the left half, his outline on the right, joined in the browser so the background is see-through everywhere. `img/character.webp` is the still used when video cannot play.
+The man on the opening screen is 49 see-through frames in `img/turn/` (split from a video with FFmpeg), moved by scrolling: `00` looks up to the right, `48` looks at the laptop, and scrolling further opens the laptop view. `img/character.webp` is the first frame in full.

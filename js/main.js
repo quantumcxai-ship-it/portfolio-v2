@@ -62,26 +62,37 @@
     frame.classList.toggle('m-case', m === 'case'); stage.classList.toggle('m-case', m === 'case');
   }
 
-  /* ---- the man: a video with his colours on the left half and his outline on the right, joined here ---- */
+  /* ---- the man: 49 frames, moved by scrolling. First: looking up to the right. Last: looking at the laptop. ---- */
   const man = (() => {
-    const off = { play() {}, stop() {} }; if (RM) return off;
-    const cv = $('.cut canvas'), gl = cv.getContext('webgl', { alpha: true, premultipliedAlpha: true, antialias: false }); if (!gl) return off;
-    const pr = gl.createProgram();
-    [[gl.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=vec2(p.x*.5+.5,.5-p.y*.5);gl_Position=vec4(p,0.,1.);}'],
-     [gl.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D t;void main(){float x=clamp(u.x*.5,.0005,.4995);float a=smoothstep(.03,.97,texture2D(t,vec2(x+.5,u.y)).g);gl_FragColor=vec4(min(texture2D(t,vec2(x,u.y)).rgb,vec3(a)),a);}']
-    ].forEach(([k, src]) => { const s = gl.createShader(k); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(pr, s); });
-    gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return off; gl.useProgram(pr);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    const at = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(at); gl.vertexAttribPointer(at, 2, gl.FLOAT, false, 0, 0);
-    gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
-    const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.src = 'video/character.mp4';
-    cv.addEventListener('webglcontextlost', () => { cut.classList.remove('live'); v.pause(); });   // the still picture takes over
-    // Draw only when the video has a new frame (30 a second), not on every screen refresh.
-    const later = v.requestVideoFrameCallback ? f => v.requestVideoFrameCallback(f) : f => setTimeout(f, 33);
-    let on = false;
-    const draw = () => { if (v.paused || gl.isContextLost()) { on = false; return; } if (v.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3); cut.classList.add('live'); } later(draw); };
-    return { play() { v.play().then(() => { if (!on) { on = true; later(draw); } }, () => {}); }, stop() { v.pause(); } };
+    const N = 49, X = 256, W = 528, H = 592;               // only his head moves, so each frame is just that part of the picture
+    const MIXED = [[6, 9], [29, 34]];                       // in-between frames that are fine in motion but not to stop on
+    const still = $('.cut img'), ctx = $('.cut canvas').getContext('2d'), pics = [];
+    let ready = false, goal = 0, now = 0, last = -1, id = 0, t0 = 0, rest = 0, down = true;
+    const draw = () => {
+      if (!ready) return; const want = Math.round(now * (N - 1)); let k = -1;
+      for (let d = 0; d < N && k < 0; d++) k = pics[want - d] ? want - d : pics[want + d] ? want + d : -1;   // nearest one that has arrived
+      if (k < 0 || k === last) return; last = k;
+      ctx.clearRect(X, 0, W, H); ctx.drawImage(pics[k], X, 0, W, H); cut.classList.add('live');
+    };
+    const tick = t => {
+      now += (goal - now) * (1 - Math.exp(-Math.max(0, Math.min(50, t - t0)) / 90)); t0 = t;
+      if (Math.abs(goal - now) < .002) now = goal;
+      draw(); id = now === goal ? 0 : requestAnimationFrame(tick);
+    };
+    const run = () => { if (!id) { t0 = performance.now(); id = requestAnimationFrame(tick); } };
+    const settle = () => { const k = goal * (N - 1), z = MIXED.find(([a, b]) => k > a - 1 && k < b + 1); if (z) { goal = (down ? z[1] + 1 : z[0] - 1) / (N - 1); run(); } };
+    const get = k => { const i = new Image(); i.src = `img/turn/${String(k).padStart(2, '0')}.webp`; return i.decode().then(() => self.createImageBitmap ? createImageBitmap(i) : i).then(p => { pics[k] = p; last = -1; draw(); }).catch(() => {}); };
+    if (!RM) still.decode().then(async () => {
+      ctx.drawImage(still, 0, 0, 1152, 1728); ready = true;
+      const order = [0, N - 1]; for (let s = 16; s; s >>= 1) for (let k = 0; k < N; k += s) if (!order.includes(k)) order.push(k);   // spread out first, then fill the gaps
+      const lane = async () => { while (order.length) await get(order.shift()); }; await get(order.shift()); for (let i = 0; i < 6; i++) lane();
+    }).catch(() => {});
+    return {
+      get usable() { return !RM && ready && pics.some(Boolean); },
+      get atEnd() { return goal === 1 && now > .97; },
+      to(p, jump) { down = p >= goal; goal = Math.max(0, Math.min(1, p)); if (jump) now = goal; clearTimeout(rest); rest = setTimeout(settle, 160); run(); },
+      by(d) { this.to(goal + d); }
+    };
   })();
 
   /* ---- hero ---- */
@@ -138,7 +149,7 @@
   async function toCase(i = 0) {
     if (busy || mode === 'case') return;
     enter(); busy = true; body.classList.add('busy'); cur = i; fill(i); load(i);
-    heroOut(); await wait(330);
+    man.to(1); heroOut(); await wait(330);
     let played = false;
     if (!RM && transReady) {
       // Move in on his laptop until it sits where the clip's laptop is, then let the clip take over.
@@ -165,7 +176,7 @@
     clear(casePlate);
     if (played) casePlate.style.opacity = 1;
     else { if (!RM) { root.style.setProperty('--glide', '.6s'); frame.classList.add('glide'); } place('case'); casePlate.style.opacity = 1; anim(casePlate, [{ opacity: 0 }, { opacity: 1 }], 500, { fill: 'none' }); await wait(500); }
-    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(plate); clear(cut); cut.style.opacity = 0; man.stop(); trans.currentTime = DIVE;
+    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(plate); clear(cut); cut.style.opacity = 0; man.to(1, true); trans.currentTime = DIVE;
     mode = 'case'; body.classList.add('is-case');
     clear(screen); screen.style.opacity = 1; flashTo(.55, 600);
     videos.forEach(clear); anim(videos[cur], [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], 700);
@@ -181,43 +192,63 @@
     playOnly(n); caseIn(false); load(n + 1);
     await wait(520); busy = false;
   }
-  async function toHero() {
-    if (busy || mode === 'hero') return; busy = true; body.classList.add('busy');
+  async function toHero(end) {   // end: scrolled back up, so he is still looking at the laptop
+    if (busy) return; if (mode === 'hero') { man.to(0); return; }
+    man.to(end === true ? 1 : 0, true); busy = true; body.classList.add('busy');
     caseOut(); videos.forEach(v => v.pause()); anim(screen, [{ opacity: 1 }, { opacity: 0 }], 300); screen.style.opacity = 0;
     await wait(300); body.classList.remove('is-case'); mode = 'hero';
     root.style.setProperty('--glide', '.9s'); if (!RM) frame.classList.add('glide'); place('hero');
-    man.play(); plate.style.visibility = ''; cut.style.opacity = ''; anim(cut, [{ opacity: 0 }, { opacity: 1 }], 700, { delay: 150, fill: 'backwards' });
+    plate.style.visibility = ''; cut.style.opacity = ''; anim(cut, [{ opacity: 0 }, { opacity: 1 }], 700, { delay: 150, fill: 'backwards' });
     casePlate.style.opacity = 0; anim(casePlate, [{ opacity: 1, filter: 'blur(0)' }, { opacity: 0, filter: 'blur(12px)' }], 800, { easing: 'cubic-bezier(.65,0,.35,1)', fill: 'none' });
     anim(plate, [{ transform: 'scale(1.12)', filter: 'blur(8px)' }, { transform: 'none', filter: 'blur(0)' }], 900, { fill: 'none' });
     await wait(250); heroIn(); await wait(1000);
     frame.classList.remove('glide'); body.classList.remove('busy'); busy = false;
   }
   const next = () => mode === 'hero' ? toCase() : swapTo((cur + 1) % SITES.length);
-  const back = () => { if (mode === 'case') cur ? swapTo(cur - 1) : toHero(); };
+  const back = () => { if (mode === 'case') cur ? swapTo(cur - 1) : toHero(true); };
+
+  /* On the opening screen, scrolling turns his head. Once he is looking at the laptop, a bit more scrolling opens it. */
+  let extra = 0;
+  function scrub(px, travel, more) {
+    if (busy) return false;
+    if (!man.usable) { if (px > 0) toCase(); return px > 0; }
+    if (px > 0 && man.atEnd) { extra += px; if (extra >= more) { extra = 0; toCase(); return true; } }
+    else { extra = 0; man.by(px / travel); }
+    return false;
+  }
 
   /* ---- input ---- */
   let lock = 0;
-  addEventListener('wheel', e => { if (e.ctrlKey) return; e.preventDefault(); const t = performance.now(); if (Math.abs(e.deltaY) < 18 || t < lock || busy) return; lock = t + 900; e.deltaY > 0 ? next() : back(); }, { passive: false });
-  let ts = null, swiped = false;
-  addEventListener('touchstart', e => { swiped = false; ts = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  addEventListener('wheel', e => { if (e.ctrlKey) return; e.preventDefault(); const t = performance.now();
+    if (mode === 'hero') { if (t > lock && scrub(e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? innerHeight : 1), 700, 150)) lock = t + 900; return; }
+    if (Math.abs(e.deltaY) < 18 || t < lock || busy) return; lock = t + 900; e.deltaY > 0 ? next() : back(); }, { passive: false });
+  let ts = null, swiped = false, ty = 0, tt = 0, speed = 0;
+  addEventListener('touchstart', e => { swiped = false; ts = e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; ty = e.touches[0].clientY; tt = e.timeStamp; speed = 0; }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (!ts || mode !== 'hero' || busy) return; const y = e.touches[0].clientY, d = ty - y, dt = Math.max(1, e.timeStamp - tt); ty = y; tt = e.timeStamp;
+    speed = speed * .4 + d / dt * .6; if (Math.abs(y - ts[1]) > 10) swiped = true;
+    if (man.usable && scrub(d, innerHeight * .55, 50)) ts = null;
+  }, { passive: true });
   addEventListener('touchend', e => {
     if (!ts) return; const dx = e.changedTouches[0].clientX - ts[0], dy = e.changedTouches[0].clientY - ts[1]; ts = null;
+    if (mode === 'hero' && man.usable) { if (e.timeStamp - tt < 80 && !man.atEnd) man.by(speed * 220 / (innerHeight * .55)); return; }   // a flick carries on a little
     if (Math.max(Math.abs(dx), Math.abs(dy)) < 40) return; swiped = true;
     if (Math.abs(dy) > Math.abs(dx)) dy < 0 ? next() : back(); else if (mode === 'case') dx < 0 ? next() : back();
   }, { passive: true });
   addEventListener('click', e => { if (swiped) { swiped = false; e.preventDefault(); e.stopPropagation(); } }, true);
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || (e.key === ' ' && e.target.closest('a,button'))) return;
+    if (mode === 'hero' && man.usable && ['ArrowDown', 'PageDown', ' ', 'ArrowUp', 'PageUp'].includes(e.key)) { e.preventDefault(); const up = /Up/.test(e.key); if (!up && man.atEnd) toCase(); else man.by((up ? -1 : 1) * (/Arrow/.test(e.key) ? .25 : .5)); return; }
     if (['ArrowDown', 'PageDown', ' '].includes(e.key) || (e.key === 'ArrowRight' && mode === 'case')) { e.preventDefault(); next(); }
     else if (['ArrowUp', 'PageUp', 'ArrowLeft'].includes(e.key)) { e.preventDefault(); back(); }
     else if (e.key === 'Escape') toHero();
   });
-  $('.t1').onclick = $('.logo').onclick = toHero; $('.t2').onclick = () => toCase(); $('.next').onclick = next; prev.onclick = back;
+  $('.t1').onclick = $('.logo').onclick = () => toHero(); $('.t2').onclick = () => toCase(); $('.next').onclick = next; prev.onclick = back;
   addEventListener('resize', () => { frame.classList.remove('glide'); place(mode); });
-  document.addEventListener('visibilitychange', () => { if (mode === 'hero' && !document.hidden) man.play(); if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : videos[cur].play().catch(() => {}); });
+  document.addEventListener('visibilitychange', () => { if (mode === 'case' && !RM) document.hidden ? videos[cur].pause() : videos[cur].play().catch(() => {}); });
 
   /* ---- start ---- */
-  fill(0); place('hero'); man.play();
+  fill(0); place('hero');
   if (!RM) {   // The move has a single keyframe, so fetch it whole; streaming it would stutter.
     const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { trans.addEventListener('seeked', () => { transReady = true; load(0); }, { once: true }); trans.currentTime = DIVE; }, { once: true });
     fetch(src).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => trans.src = URL.createObjectURL(b)).catch(() => { trans.src = src; }).finally(() => trans.load());

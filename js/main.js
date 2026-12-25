@@ -66,6 +66,7 @@
   const man = (() => {
     const N = 49, X = 256, W = 528, H = 592;               // only his head moves, so each frame is just that part of the picture
     const MIXED = [[6, 9], [29, 34]];                       // in-between frames that are fine in motion but not to stop on
+    let loaded; const all = new Promise(r => loaded = r);   // the site videos wait for this, so he never competes with them
     const still = $('.cut img'), ctx = $('.cut canvas').getContext('2d'), pics = [];
     let ready = false, goal = 0, now = 0, last = -1, id = 0, t0 = 0, rest = 0, down = true;
     const draw = () => {
@@ -85,9 +86,11 @@
     if (!RM) still.decode().then(async () => {
       ctx.drawImage(still, 0, 0, 1152, 1728); ready = true;
       const order = [0, N - 1]; for (let s = 16; s; s >>= 1) for (let k = 0; k < N; k += s) if (!order.includes(k)) order.push(k);   // spread out first, then fill the gaps
-      const lane = async () => { while (order.length) await get(order.shift()); }; await get(order.shift()); for (let i = 0; i < 6; i++) lane();
-    }).catch(() => {});
+      const lane = async () => { while (order.length) await get(order.shift()); }; await get(order.shift()); await Promise.all(Array.from({ length: 6 }, lane));
+    }).catch(() => {}).finally(loaded);
+    if (RM) loaded();
     return {
+      all,
       get usable() { return !RM && ready && pics.some(Boolean); },
       get atEnd() { return goal === 1 && now > .97; },
       to(p, jump) { down = p >= goal; goal = Math.max(0, Math.min(1, p)); if (jump) now = goal; clearTimeout(rest); rest = setTimeout(settle, 160); run(); },
@@ -250,7 +253,7 @@
   /* ---- start ---- */
   fill(0); place('hero');
   if (!RM) {   // The move has a single keyframe, so fetch it whole; streaming it would stutter.
-    const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { trans.addEventListener('seeked', () => { transReady = true; load(0); }, { once: true }); trans.currentTime = DIVE; }, { once: true });
+    const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { trans.addEventListener('seeked', () => { transReady = true; man.all.then(() => load(0)); }, { once: true }); trans.currentTime = DIVE; }, { once: true });
     fetch(src).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => trans.src = URL.createObjectURL(b)).catch(() => { trans.src = src; }).finally(() => trans.load());
   }
   const pics = $$('.plate img, .cut img').map(i => i.decode().catch(() => {}));

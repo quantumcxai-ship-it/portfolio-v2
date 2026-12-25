@@ -39,11 +39,10 @@
       x = (W - 1440 * s) / 2;
       if (m === 'hero') {
         const vl = Math.max(0, -x / s), vr = Math.min(1440, (W - x) / s), pad = 18 / s, wm = $('.frame > .wm'), bd = $('.frame > .badge');
-        wm.style.left = vl + .8 * pad + 'px'; wm.style.width = vr - vl - 1.6 * pad + 'px'; wm.style.top = 62 * n / s + 'px';
-        const wh = (vr - vl - 1.6 * pad) * 100 / 1182.8;
+        wm.style.left = vl + .6 * pad + 'px'; wm.style.width = vr - vl - 1.2 * pad + 'px';
         bd.style.left = Math.min(986, vr - pad - 417) + 'px';
         bd.style.top = Math.min(-165, Math.min(810, H / s) - 56 / s - 935) + 'px';
-        $('.frame > .script').style.cssText = `left:${vl + pad + 70}px;top:${62 * n / s + wh + 34}px`;
+        $('.frame > .script').style.left = vl + pad + 70 + 'px';
       }
     } else {
       root.style.setProperty('--mbs', W * .27 / 582); root.style.setProperty('--th', ticket.offsetHeight + 'px');

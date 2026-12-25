@@ -1,10 +1,13 @@
-/* Behaviour of the MotionSites "Haldoren" design, with the four QuantumCX sites on the laptop. */
+/* Behaviour of the MotionSites "Haldoren" design, with the QuantumCX sites on the laptop. */
 (() => {
   const SITES = [
     { id: 'redoq', title: 'REDOQ', key: 'redoq', rows: ['SOFTWARE COMPANY', 'LANDING PAGE', 'LIVE SITE'], text: 'A software company’s landing page, led by a 3D figure that moves as you scroll.', url: 'https://quantumcxai-ship-it.github.io/Redoq/' },
     { id: 'gtech', title: 'GTECH', key: 'gtech web solutions', rows: ['BANKING SOFTWARE', 'COMPANY WEBSITE', 'LIVE SITE'], text: 'A calm, scenic redesign for a company that builds banking and business software.', url: 'https://quantumcxai-ship-it.github.io/GTech-Web-Solutions/' },
     { id: 'vantablack', title: 'VANTABLACK', key: 'vantablack studios', rows: ['INTERIOR ARCHITECTURE', 'STUDIO WEBSITE', 'LIVE SITE'], text: 'An interior architecture studio in black and gold, with project pages and a journal.', url: 'https://quantumcxai-ship-it.github.io/Vantablack-Studios/' },
-    { id: 'nocturne', title: 'NOCTURNE', key: 'nocturne', rows: ['ELECTRONIC ARTIST', 'MUSIC WEBSITE', 'LIVE SITE'], text: 'An electronic artist’s site with tour dates, merch and a player that follows you.', url: 'https://quantumcxai-ship-it.github.io/Nocturne/' }
+    { id: 'nocturne', title: 'NOCTURNE', key: 'nocturne', rows: ['ELECTRONIC ARTIST', 'MUSIC WEBSITE', 'LIVE SITE'], text: 'An electronic artist’s site with tour dates, merch and a player that follows you.', url: 'https://quantumcxai-ship-it.github.io/Nocturne/' },
+    { id: 'quantumcx', title: 'QUANTUMCX', key: 'quantumcx', rows: ['AI-FIRST SOFTWARE', 'COMPANY WEBSITE', 'LIVE SITE'], text: 'Our own company website, where a human hand and a robot hand reach across the opening screen.', url: 'https://www.quantumcx.net/' },
+    { id: 'pseo', title: 'PSEO ENGINE', key: 'pseo engine', rows: ['SEO SOFTWARE', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A bright, blocky product site for software that builds search landing pages for agencies.', url: 'https://pseo.quantumcx.net/' },
+    { id: 'horizonx', title: 'HORIZONX', key: 'horizonx', rows: ['AI VIDEO EDITOR', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A dark, glassy product site for an AI video editor on Windows and Mac.', url: 'https://horizonx.quantumcx.net/' }
   ];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement, body = document.body;
@@ -85,7 +88,7 @@
     a.finished.then(() => mode === 'hero' && !busy && sway(), () => {});
   }
 
-  /* ---- the four sites ---- */
+  /* ---- the sites ---- */
   function fill(i) {
     const s = SITES[i];
     ticket.querySelector('h1').textContent = s.title;
@@ -96,7 +99,8 @@
     prev.classList.toggle('dim', i === 0);
   }
   const load = i => { const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
-  function playOnly(i) { videos.forEach((v, k) => { if (k !== i) v.pause(); }); load(i); const v = videos[i]; try { v.currentTime = 0; } catch {} if (!RM) v.play().catch(() => {}); }
+  function playOnly(i) { videos.forEach((v, k) => { if (k !== i) v.pause(); }); load(i); const v = videos[i]; try { v.currentTime = 0; } catch {} if (RM) return; const go = () => v.play().catch(() => {}); go();
+    setTimeout(() => { if (mode === 'case' && cur === i && v.paused && !document.hidden) go(); }, 700); }
   function caseIn(first) {
     clear(ticket); anim(ticket, [{ opacity: 0, transform: 'translateY(-60px) rotate(-6deg)' }, { opacity: 1, transform: 'translateY(6px) rotate(1.2deg)', offset: .7 }, { opacity: 1, transform: 'none' }], 800, { delay: first ? 150 : 0 });
     [...desc.children].forEach((c, k) => { clear(c); anim(c, [{ opacity: 0, transform: 'translateY(14px)' }, { opacity: 1, transform: 'none' }], 600, { delay: (first ? 250 : 80) + k * 70 }).finished.then(a => { c.style.opacity = 1; a.cancel(); }, () => {}); });

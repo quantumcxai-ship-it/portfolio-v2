@@ -77,9 +77,11 @@
     [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]].forEach(([k, v]) => gl.texParameteri(gl.TEXTURE_2D, k, v));
     const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.src = 'video/character.mp4';
     cv.addEventListener('webglcontextlost', () => { cut.classList.remove('live'); v.pause(); });   // the still picture takes over
-    let id = 0;
-    const draw = () => { id = 0; if (v.paused || gl.isContextLost()) return; if (v.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3); cut.classList.add('live'); } id = requestAnimationFrame(draw); };
-    return { play() { v.play().then(() => { if (!id) draw(); }, () => {}); }, stop() { v.pause(); } };
+    // Draw only when the video has a new frame (30 a second), not on every screen refresh.
+    const later = v.requestVideoFrameCallback ? f => v.requestVideoFrameCallback(f) : f => setTimeout(f, 33);
+    let on = false;
+    const draw = () => { if (v.paused || gl.isContextLost()) { on = false; return; } if (v.readyState >= 2) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, v); gl.drawArrays(gl.TRIANGLES, 0, 3); cut.classList.add('live'); } later(draw); };
+    return { play() { v.play().then(() => { if (!on) { on = true; later(draw); } }, () => {}); }, stop() { v.pause(); } };
   })();
 
   /* ---- hero ---- */

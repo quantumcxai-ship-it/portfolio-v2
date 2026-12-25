@@ -18,13 +18,12 @@
   const mb = $('.m-badge'); mb.append($('.frame > .badge').cloneNode(true));
   const badges = $$('.badge'), wms = $$('.wm, .m-wm'), scripts = $$('.script');
   const OUT = 'cubic-bezier(.2,.8,.2,1)', IN = 'cubic-bezier(.5,0,.75,0)';
-  const DIVE = 2.55;   // seconds into the camera clip where the laptop floats alone, at the angle he holds his
   const wait = ms => new Promise(r => setTimeout(r, RM ? 0 : ms));
   const raf = () => new Promise(r => requestAnimationFrame(r));
   const anim = (el, kf, duration, o = {}) => { const a = el.animate(kf, { duration: RM ? 0 : duration, easing: OUT, fill: 'both', ...o, delay: RM ? 0 : o.delay || 0 }); return a; };
   const clear = el => el.getAnimations().forEach(a => { if (!(a instanceof CSSTransition)) a.cancel(); });
   const small = () => innerWidth <= 820;
-  let mode = 'hero', busy = false, cur = 0, transReady = false;
+  let mode = 'hero', busy = false, cur = 0;
 
   /* ---- fitting the 1440x810 scene to the window ---- */
   function place(m) {
@@ -63,6 +62,34 @@
   }
 
   /* ---- the man: 49 frames, moved by scrolling. First: looking up to the right. Last: looking at the laptop. ---- */
+  /* The camera move into the laptop, drawn picture by picture. This is a fifth of the size of the
+     original video and needs no second player on the page. Only a few pictures are unpacked at a time. */
+  const dive = (() => {
+    const N = 61, FPS = 24, FROM = 2.5, LEN = 5.04, files = [], pics = [], ctx = trans.getContext('2d'); let ready = false;
+    const unpack = async k => { if (k < N && !pics[k]) { pics[k] = 1; try { pics[k] = await createImageBitmap(files[k]); } catch { pics[k] = 0; } } };
+    const drop = k => { const p = pics[k]; pics[k] = 0; p?.close?.(); };
+    const show = k => { const p = pics[k]; if (!p?.close) return false; ctx.drawImage(p, 0, 0, trans.width, trans.height); return true; };
+    return {
+      get ready() { return ready; },
+      async fetch() {
+        const todo = Array.from({ length: N }, (_, k) => k);
+        const lane = async () => { while (todo.length) { const k = todo.shift(), r = await fetch(`img/dive/${String(k).padStart(2, '0')}.webp`); if (!r.ok) throw 0; files[k] = await r.blob(); } };
+        await Promise.all(Array.from({ length: 6 }, lane)); ready = !!self.createImageBitmap;
+      },
+      async cue() { await Promise.all(Array.from({ length: 10 }, (_, k) => unpack(k))); return show(0); },
+      async play(shown) {   // slow while it fades in, then a push that eases at both ends
+        let at = 0, last = performance.now(), drawn = 0, full = false; const t0 = last; shown.then(() => full = true);
+        while (at < N - 1 && performance.now() - t0 < 4500) {
+          await raf(); const now = performance.now(), p = (FROM + at / FPS) / LEN;
+          const rate = full ? Math.max(1.2, 1.2 + 1.7 * Math.sin(Math.PI * Math.min((p - .5) * 2.1, 1))) : .5;
+          at = Math.min(N - 1, at + Math.max(0, Math.min(60, now - last)) / 1000 * rate * FPS); last = now;
+          const k = Math.round(at); for (let a = k; a < k + 10; a++) unpack(a);
+          if (k !== drawn && show(k)) { for (let a = drawn; a < k; a++) drop(a); drawn = k; }
+        }
+      },
+      clear() { for (let k = 0; k < N; k++) drop(k); }
+    };
+  })();
   const man = (() => {
     const N = 49, X = 256, W = 528, H = 592;               // only his head moves, so each frame is just that part of the picture
     const MIXED = [[6, 9], [29, 34]];                       // in-between frames that are fine in motion but not to stop on
@@ -135,7 +162,10 @@
     const open = desc.querySelector('.open'); open.href = hit.href = s.url; open.setAttribute('aria-label', `Open ${s.key} live site in a new tab`);
     prev.classList.toggle('dim', i === 0);
   }
-  const load = i => { const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
+  /* On the front page the first clip is only downloaded, not opened. The player then finds the file in the browser's cache. */
+  let early = null;
+  const warm = i => { if (mode !== 'hero' || busy || early) return; early = new AbortController(); fetch(`video/${SITES[i].id}.mp4`, { signal: early.signal, priority: 'low' }).then(r => r.blob()).catch(() => {}); };
+  const load = i => { early?.abort(); const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
   /* One download at a time: the video on screen gets the whole connection, the next one starts once it is in,
      and half-loaded ones nobody is watching are let go. */
   const whole = v => v.buffered.length > 0 && v.buffered.start(0) < .2 && v.buffered.end(v.buffered.length - 1) >= v.duration - .3;
@@ -181,32 +211,27 @@
     enter(); busy = true; body.classList.add('busy'); cur = i; fill(i); load(i);
     man.to(1); heroOut(); await wait(330);
     let played = false;
-    if (!RM && transReady) {
+    if (!RM && dive.ready) {
+      const cued = dive.cue();
       // Move in on his laptop until it sits where the clip's laptop is, then let the clip take over.
       clear(cut); clear(plate);
       anim(cut, [{ transform: 'none' }, { transform: 'translate(-34px,-27px) scale(1.9)' }], 640, { easing: 'cubic-bezier(.6,0,.6,1)' });
       anim(plate, [{ transform: 'none' }, { transform: 'scale(1.5)' }], 640, { easing: 'cubic-bezier(.6,0,.6,1)' });
       await wait(500);
-      const ok = await Promise.race([trans.play().then(() => true, () => false), wait(700).then(() => false)]);
+      const ok = await Promise.race([cued.catch(() => false), wait(700).then(() => false)]);
       if (ok) {
         played = true;
-        trans.playbackRate = .5; trans.style.opacity = 1;
-        await anim(trans, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: 'linear', fill: 'none' }).finished;
+        trans.style.opacity = 1; const shown = anim(trans, [{ opacity: 0 }, { opacity: 1 }], 200, { easing: 'linear', fill: 'none' }).finished, move = dive.play(shown);
+        await shown;
         plate.style.visibility = 'hidden'; cut.style.opacity = 0;
         root.style.setProperty('--glide', '1.6s'); frame.classList.add('glide'); place('case');
-        const t0 = performance.now();
-        while (!trans.ended && performance.now() - t0 < 4500) {
-          const p = trans.currentTime / trans.duration; if (p >= .995) break;
-          trans.playbackRate = Math.max(1.2, 1.2 + 1.7 * Math.sin(Math.PI * Math.min((p - .5) * 2.1, 1)));
-          await raf();
-        }
+        await move;
       }
-      trans.pause();
     }
     clear(casePlate);
     if (played) casePlate.style.opacity = 1;
     else { if (!RM) { root.style.setProperty('--glide', '.6s'); frame.classList.add('glide'); } place('case'); casePlate.style.opacity = 1; anim(casePlate, [{ opacity: 0 }, { opacity: 1 }], 500, { fill: 'none' }); await wait(500); }
-    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(plate); clear(cut); cut.style.opacity = 0; man.to(1, true); trans.currentTime = DIVE;
+    trans.style.opacity = 0; plate.style.visibility = 'hidden'; clear(plate); clear(cut); cut.style.opacity = 0; man.to(1, true); dive.clear();
     mode = 'case'; body.classList.add('is-case');
     clear(screen); screen.style.opacity = 1; flashTo(.55, 600);
     videos.forEach(clear); anim(videos[cur], [{ opacity: 0, transform: 'scale(1.06)' }, { opacity: 1, transform: 'none' }], 700);
@@ -279,10 +304,7 @@
 
   /* ---- start ---- */
   fill(0); place('hero');
-  if (!RM) {   // The move has a single keyframe, so fetch it whole; streaming it would stutter.
-    const src = trans.dataset.src; trans.addEventListener('loadeddata', () => { trans.addEventListener('seeked', () => { transReady = true; man.all.then(() => load(0)); }, { once: true }); trans.currentTime = DIVE; }, { once: true });
-    fetch(src).then(r => { if (!r.ok) throw 0; return r.blob(); }).then(b => trans.src = URL.createObjectURL(b)).catch(() => { trans.src = src; }).finally(() => trans.load());
-  }
+  if (!RM) man.all.then(() => dive.fetch()).catch(() => {}).then(() => warm(0));   // one after another: his head, the camera move, the first clip
   const pics = $$('.plate img, .cut img').map(i => i.decode().catch(() => {}));
   Promise.race([Promise.all([document.fonts.ready, ...pics]), new Promise(r => setTimeout(r, 2500))]).then(() => requestAnimationFrame(() => { place(mode); enter(); }));
   setTimeout(enter, 4000);

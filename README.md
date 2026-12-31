@@ -1,6 +1,6 @@
 # QuantumCX portfolio, version 2
 
-Eight live website designs, shown on a laptop you scroll into: Redoq, GTech Web Solutions, Vantablack Studios, Nocturne, QuantumCX, PSEO Engine, HorizonX and Orsevelle.
+Nine live website designs, shown on a laptop you scroll into: Redoq, GTech Web Solutions, Vantablack Studios, Nocturne, QuantumCX, PSEO Engine, HorizonX, Orsevelle and Maison Varelle.
 
 Live: https://showcase.quantumcx.net/
 

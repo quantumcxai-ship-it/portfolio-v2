@@ -8,7 +8,8 @@
     { id: 'quantumcx', title: 'QUANTUMCX', key: 'quantumcx', rows: ['AI-FIRST SOFTWARE', 'COMPANY WEBSITE', 'LIVE SITE'], text: 'Our own company website, where a human hand and a robot hand reach across the opening screen.', url: 'https://www.quantumcx.net/' },
     { id: 'pseo', title: 'PSEO ENGINE', key: 'pseo engine', rows: ['SEO SOFTWARE', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A bright, blocky product site for software that builds search landing pages for agencies.', url: 'https://pseo.quantumcx.net/' },
     { id: 'horizonx', title: 'HORIZONX', key: 'horizonx', rows: ['AI VIDEO EDITOR', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A dark, glassy product site for an AI video editor on Windows and Mac.', url: 'https://horizonx.quantumcx.net/' },
-    { id: 'orsevelle', title: 'ORSEVELLE', key: 'orsevelle', rows: ['COUTURE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined couture house with six collections and a curved 3D gallery you walk through.', url: 'https://quantumcxai-ship-it.github.io/orsevelle/' }
+    { id: 'orsevelle', title: 'ORSEVELLE', key: 'orsevelle', rows: ['COUTURE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined couture house with six collections and a curved 3D gallery you walk through.', url: 'https://quantumcxai-ship-it.github.io/orsevelle/' },
+    { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' }
   ];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement, body = document.body;

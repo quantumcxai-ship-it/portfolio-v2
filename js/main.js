@@ -10,7 +10,7 @@
     { id: 'horizonx', title: 'HORIZONX', key: 'horizonx', rows: ['AI VIDEO EDITOR', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A dark, glassy product site for an AI video editor on Windows and Mac.', url: 'https://horizonx.quantumcx.net/' },
     { id: 'orsevelle', title: 'ORSEVELLE', key: 'orsevelle', rows: ['COUTURE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined couture house with six collections and a curved 3D gallery you walk through.', url: 'https://quantumcxai-ship-it.github.io/orsevelle/' },
     { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' },
-    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A house on a Nordic lake. Turn its 3D floor plan and walk its rooms, by day or night.', url: 'https://aurelith-7zo.pages.dev/' }
+    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A Nordic lake house with a 3D floor plan you can turn and rooms you can walk, day or night.', url: 'https://aurelith-7zo.pages.dev/' }
   ];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement, body = document.body;

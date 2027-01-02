@@ -1,6 +1,7 @@
 /* Behaviour of the MotionSites "Haldoren" design, with the QuantumCX sites on the laptop. */
 (() => {
   const SITES = [
+    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A Nordic lake house with a 3D floor plan you can turn and rooms you can walk, day or night.', url: 'https://aurelith-7zo.pages.dev/' },
     { id: 'redoq', title: 'REDOQ', key: 'redoq', rows: ['SOFTWARE COMPANY', 'LANDING PAGE', 'LIVE SITE'], text: 'A software company’s landing page, led by a 3D figure that moves as you scroll.', url: 'https://quantumcxai-ship-it.github.io/Redoq/' },
     { id: 'gtech', title: 'GTECH', key: 'gtech web solutions', rows: ['BANKING SOFTWARE', 'COMPANY WEBSITE', 'LIVE SITE'], text: 'A calm, scenic redesign for a company that builds banking and business software.', url: 'https://quantumcxai-ship-it.github.io/GTech-Web-Solutions/' },
     { id: 'vantablack', title: 'VANTABLACK', key: 'vantablack studios', rows: ['INTERIOR ARCHITECTURE', 'STUDIO WEBSITE', 'LIVE SITE'], text: 'An interior architecture studio in black and gold, with project pages and a journal.', url: 'https://quantumcxai-ship-it.github.io/Vantablack-Studios/' },
@@ -9,8 +10,7 @@
     { id: 'pseo', title: 'PSEO ENGINE', key: 'pseo engine', rows: ['SEO SOFTWARE', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A bright, blocky product site for software that builds search landing pages for agencies.', url: 'https://pseo.quantumcx.net/' },
     { id: 'horizonx', title: 'HORIZONX', key: 'horizonx', rows: ['AI VIDEO EDITOR', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A dark, glassy product site for an AI video editor on Windows and Mac.', url: 'https://horizonx.quantumcx.net/' },
     { id: 'orsevelle', title: 'ORSEVELLE', key: 'orsevelle', rows: ['COUTURE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined couture house with six collections and a curved 3D gallery you walk through.', url: 'https://quantumcxai-ship-it.github.io/orsevelle/' },
-    { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' },
-    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A Nordic lake house with a 3D floor plan you can turn and rooms you can walk, day or night.', url: 'https://aurelith-7zo.pages.dev/' }
+    { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' }
   ];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement, body = document.body;

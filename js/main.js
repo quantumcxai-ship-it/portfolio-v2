@@ -9,14 +9,17 @@
     { id: 'pseo', title: 'PSEO ENGINE', key: 'pseo engine', rows: ['SEO SOFTWARE', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A bright, blocky product site for software that builds search landing pages for agencies.', url: 'https://pseo.quantumcx.net/' },
     { id: 'horizonx', title: 'HORIZONX', key: 'horizonx', rows: ['AI VIDEO EDITOR', 'PRODUCT WEBSITE', 'LIVE SITE'], text: 'A dark, glassy product site for an AI video editor on Windows and Mac.', url: 'https://horizonx.quantumcx.net/' },
     { id: 'orsevelle', title: 'ORSEVELLE', key: 'orsevelle', rows: ['COUTURE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined couture house with six collections and a curved 3D gallery you walk through.', url: 'https://quantumcxai-ship-it.github.io/orsevelle/' },
-    { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' }
+    { id: 'varelle', title: 'VARELLE', key: 'maison varelle', rows: ['PALACE HOTEL', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'An imagined palace hotel. Step into its rooms, then fly over its courts.', url: 'https://quantumcxai-ship-it.github.io/maison-varelle/' },
+    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A house on a Nordic lake. Turn its 3D floor plan and walk its rooms, by day or night.', url: 'https://aurelith-7zo.pages.dev/' }
   ];
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const root = document.documentElement, body = document.body;
   const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const stage = $('.stage'), frame = $('.frame'), plate = $('.plate'), cut = $('.cut'), casePlate = $('.caseplate'), trans = $('.trans');
   const screen = $('.screen'), flash = $('.flash'), hit = $('.screen-hit'), ticket = $('.ticket'), desc = $('.desc'), prev = $('.prev');
-  const videos = SITES.map(s => { const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'none'; v.poster = `video/${s.id}.webp`; v.src = `video/${s.id}.mp4`; screen.insertBefore(v, flash); return v; });
+  const file = s => s.id + (s.dark ? '-night' : '');   // a site with a night version has a second recording that matches the first picture for picture
+  const videos = SITES.map(s => { const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'none'; v.poster = `video/${file(s)}.webp`; v.src = `video/${file(s)}.mp4`; screen.insertBefore(v, flash); return v; });
+  const modes = $('.modes'), mark = s => modes.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(!!s.dark === !!k)));
   const mb = $('.m-badge'); mb.append($('.frame > .badge').cloneNode(true));
   const badges = $$('.badge'), wms = $$('.wm, .m-wm'), scripts = $$('.script');
   const OUT = 'cubic-bezier(.2,.8,.2,1)', IN = 'cubic-bezier(.5,0,.75,0)';
@@ -160,13 +163,36 @@
     ticket.querySelector('h1').textContent = s.title;
     ticket.querySelector('.rows').replaceChildren(...s.rows.map(r => Object.assign(document.createElement('div'), { textContent: r })));
     desc.querySelector('.k').textContent = '// ' + s.key; desc.querySelector('p').textContent = '— ' + s.text;
-    desc.querySelector('.num').textContent = `0${i + 1} / 0${SITES.length}`;
+    desc.querySelector('.num').textContent = [i + 1, SITES.length].map(n => String(n).padStart(2, '0')).join(' / ');
     const open = desc.querySelector('.open'); open.href = hit.href = s.url; open.setAttribute('aria-label', `Open ${s.key} live site in a new tab`);
+    ticket.classList.toggle('premium', !!s.premium); modes.hidden = !s.night; mark(s);
     prev.classList.toggle('dim', i === 0);
   }
+  /* Light and dark: the other recording carries on from the same moment, fading in over the one on screen. */
+  let asked = 0;
+  async function setNight(on) {
+    const i = cur, s = SITES[i], old = videos[i], mine = ++asked; if (mode !== 'case' || busy || !s.night) return;
+    $$('.screen video.wait').forEach(v => v.remove()); modes.classList.remove('loading'); s.dark = on; mark(s);
+    if (old.src.endsWith(`/${file(s)}.mp4`)) return;   // pressed back before the other one had come in
+    const v = document.createElement('video'); v.className = 'wait'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.poster = `video/${file(s)}.webp`; v.src = `video/${file(s)}.mp4`;
+    screen.insertBefore(v, flash); modes.classList.add('loading');
+    const t0 = performance.now(), here = () => mine === asked && cur === i && mode === 'case' && !busy, until = async (ok, ms) => { while (here() && !ok() && performance.now() - t0 < ms) await wait(50); };
+    const has = t => { for (let k = 0; k < v.buffered.length; k++) if (v.buffered.start(k) <= t + .1 && v.buffered.end(k) >= Math.min(v.duration - .2, t + 2.5)) return true; return false; };
+    if (!RM) {
+      await until(() => v.readyState > 0, 8000); if (here() && v.readyState) v.currentTime = old.currentTime;
+      await until(() => v.readyState > 2 && has(v.currentTime), 12000);
+      if (here() && v.readyState) { v.currentTime = Math.min(v.duration - .1, old.currentTime + .05); await v.play().catch(() => {}); }
+    }
+    if (mine === asked) modes.classList.remove('loading');
+    if (!here()) { v.remove(); if (mine === asked) s.dark = old.src.endsWith('-night.mp4'); return; }
+    v.className = ''; videos[i] = v; hold++;
+    await anim(v, [{ opacity: 0 }, { opacity: 1 }], 700, { easing: 'ease-in-out' }).finished.catch(() => {});
+    old.pause(); old.remove(); if (videos[i] === v && cur === i && mode === 'case' && !RM) playWhenLoaded(i);
+  }
+  modes.querySelectorAll('button').forEach((b, k) => b.onclick = () => setNight(!!k));
   /* On the front page the first clip is only downloaded, not opened. The player then finds the file in the browser's cache. */
   let early = null;
-  const warm = i => { if (mode !== 'hero' || busy || early) return; early = new AbortController(); fetch(`video/${SITES[i].id}.mp4`, { signal: early.signal, priority: 'low' }).then(r => r.blob()).catch(() => {}); };
+  const warm = i => { if (mode !== 'hero' || busy || early) return; early = new AbortController(); fetch(`video/${file(SITES[i])}.mp4`, { signal: early.signal, priority: 'low' }).then(r => r.blob()).catch(() => {}); };
   const load = i => { early?.abort(); const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
   /* One download at a time: the video on screen gets the whole connection, the next one starts once it is in,
      and half-loaded ones nobody is watching are let go. */
@@ -174,7 +200,7 @@
   let turn = 0;
   function queue(i) {
     const mine = ++turn, next = (i + 1) % videos.length;
-    setTimeout(() => { if (mine === turn) videos.forEach((v, k) => { if (k !== i && v.preload === 'auto' && !whole(v)) { v.preload = 'none'; v.removeAttribute('src'); v.load(); v.src = `video/${SITES[k].id}.mp4`; } }); }, 450);
+    setTimeout(() => { if (mine === turn) videos.forEach((v, k) => { if (k !== i && v.preload === 'auto' && !whole(v)) { v.preload = 'none'; v.removeAttribute('src'); v.load(); v.src = `video/${file(SITES[k])}.mp4`; } }); }, 450);
     const look = () => { if (mine !== turn || mode !== 'case') return; whole(videos[i]) || (videos[i].readyState > 2 && videos[i].networkState === 1) ? load(next) : setTimeout(look, 250); };
     setTimeout(look, 600);
   }
@@ -242,7 +268,7 @@
   }
   async function swapTo(n) {
     if (busy) return; busy = true;
-    const old = videos[cur];
+    const old = videos[cur]; $$('.screen video').forEach(v => { if (!videos.includes(v)) v.remove(); }); modes.classList.remove('loading');
     anim(old, [{ opacity: 1 }, { opacity: 0 }], 350); await caseOut(); old.pause();
     cur = n; fill(n); if (small()) place('case');
     flashTo(.35, 420); clear(videos[n]); anim(videos[n], [{ opacity: 0, transform: 'scale(1.04)' }, { opacity: 1, transform: 'none' }], 500);

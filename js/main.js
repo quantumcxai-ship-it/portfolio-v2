@@ -1,7 +1,7 @@
 /* Behaviour of the MotionSites "Haldoren" design, with the QuantumCX sites on the laptop. */
 (() => {
   const SITES = [
-    { id: 'aurelith', night: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A Nordic lake house with a 3D floor plan you can turn and rooms you can walk, day or night.', url: 'https://aurelith-7zo.pages.dev/' },
+    { id: 'aurelith', night: true, av1: true, premium: true, title: 'AURELITH', key: 'aurelith', rows: ['LAKESIDE HOUSE', 'CONCEPT WEBSITE', 'LIVE SITE'], text: 'A Nordic lake house with a 3D floor plan you can turn and rooms you can walk, day or night.', url: 'https://aurelith-7zo.pages.dev/' },
     { id: 'redoq', title: 'REDOQ', key: 'redoq', rows: ['SOFTWARE COMPANY', 'LANDING PAGE', 'LIVE SITE'], text: 'A software company’s landing page, led by a 3D figure that moves as you scroll.', url: 'https://quantumcxai-ship-it.github.io/Redoq/' },
     { id: 'gtech', title: 'GTECH', key: 'gtech web solutions', rows: ['BANKING SOFTWARE', 'COMPANY WEBSITE', 'LIVE SITE'], text: 'A calm, scenic redesign for a company that builds banking and business software.', url: 'https://quantumcxai-ship-it.github.io/GTech-Web-Solutions/' },
     { id: 'vantablack', title: 'VANTABLACK', key: 'vantablack studios', rows: ['INTERIOR ARCHITECTURE', 'STUDIO WEBSITE', 'LIVE SITE'], text: 'An interior architecture studio in black and gold, with project pages and a journal.', url: 'https://quantumcxai-ship-it.github.io/Vantablack-Studios/' },
@@ -18,7 +18,9 @@
   const stage = $('.stage'), frame = $('.frame'), plate = $('.plate'), cut = $('.cut'), casePlate = $('.caseplate'), trans = $('.trans');
   const screen = $('.screen'), flash = $('.flash'), hit = $('.screen-hit'), ticket = $('.ticket'), desc = $('.desc'), prev = $('.prev');
   const file = s => s.id + (s.dark ? '-night' : '');   // a site with a night version has a second recording that matches the first picture for picture
-  const videos = SITES.map(s => { const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'none'; v.poster = `video/${file(s)}.webp`; v.src = `video/${file(s)}.mp4`; screen.insertBefore(v, flash); return v; });
+  const AV1 = !!document.createElement('video').canPlayType('video/mp4; codecs="av01.0.08M.08"');
+  const clip = s => `video/${file(s)}${s.av1 && AV1 ? '.av1' : ''}.mp4`;   // AV1 is about half the size; browsers that cannot play it get the ordinary file
+  const videos = SITES.map(s => { const v = document.createElement('video'); v.muted = v.loop = v.playsInline = true; v.preload = 'none'; v.poster = `video/${file(s)}.webp`; v.src = clip(s); screen.insertBefore(v, flash); return v; });
   const modes = $('.modes'), mark = s => modes.querySelectorAll('button').forEach((b, k) => b.setAttribute('aria-pressed', String(!!s.dark === !!k)));
   const mb = $('.m-badge'); mb.append($('.frame > .badge').cloneNode(true));
   const badges = $$('.badge'), wms = $$('.wm, .m-wm'), scripts = $$('.script');
@@ -29,6 +31,8 @@
   const clear = el => el.getAnimations().forEach(a => { if (!(a instanceof CSSTransition)) a.cancel(); });
   const small = () => innerWidth <= 820;
   let mode = 'hero', busy = false, cur = 0;
+  /* The opening screen's pictures stop downloading while a site is open, so its video gets the whole line. */
+  const turnFree = async () => { while (busy || mode === 'case') await new Promise(r => setTimeout(r, 300)); };
 
   /* ---- fitting the 1440x810 scene to the window ---- */
   function place(m) {
@@ -78,7 +82,7 @@
       get ready() { return ready; },
       async fetch() {
         const todo = Array.from({ length: N }, (_, k) => k);
-        const lane = async () => { while (todo.length) { const k = todo.shift(), r = await fetch(`img/dive/${String(k).padStart(2, '0')}.webp`); if (!r.ok) throw 0; files[k] = await r.blob(); } };
+        const lane = async () => { while (todo.length) { await turnFree(); if (!todo.length) return; const k = todo.shift(), r = await fetch(`img/dive/${String(k).padStart(2, '0')}.webp`); if (!r.ok) throw 0; files[k] = await r.blob(); } };
         await Promise.all(Array.from({ length: 6 }, lane)); ready = !!self.createImageBitmap;
       },
       async cue() { await Promise.all(Array.from({ length: 10 }, (_, k) => unpack(k))); return show(0); },
@@ -118,7 +122,7 @@
     if (!RM) still.decode().then(async () => {
       ctx.drawImage(still, 0, 0, 1152, 1728); ready = true;
       const order = [0, N - 1]; for (let s = 16; s; s >>= 1) for (let k = 0; k < N; k += s) if (!order.includes(k)) order.push(k);   // spread out first, then fill the gaps
-      const lane = async () => { while (order.length) await get(order.shift()); }; await get(order.shift()); await Promise.all(Array.from({ length: 6 }, lane));
+      const lane = async () => { while (order.length) { await turnFree(); if (order.length) await get(order.shift()); } }; await get(order.shift()); await Promise.all(Array.from({ length: 6 }, lane));
     }).catch(() => {}).finally(loaded);
     if (RM) loaded();
     return {
@@ -173,8 +177,8 @@
   async function setNight(on) {
     const i = cur, s = SITES[i], old = videos[i], mine = ++asked; if (mode !== 'case' || busy || !s.night) return;
     $$('.screen video.wait').forEach(v => v.remove()); modes.classList.remove('loading'); s.dark = on; mark(s);
-    if (old.src.endsWith(`/${file(s)}.mp4`)) return;   // pressed back before the other one had come in
-    const v = document.createElement('video'); v.className = 'wait'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.poster = `video/${file(s)}.webp`; v.src = `video/${file(s)}.mp4`;
+    if (old.src.endsWith('/' + clip(s))) return;   // pressed back before the other one had come in
+    const v = document.createElement('video'); v.className = 'wait'; v.muted = v.loop = v.playsInline = true; v.preload = 'auto'; v.poster = `video/${file(s)}.webp`; v.src = clip(s);
     screen.insertBefore(v, flash); modes.classList.add('loading');
     const t0 = performance.now(), here = () => mine === asked && cur === i && mode === 'case' && !busy, until = async (ok, ms) => { while (here() && !ok() && performance.now() - t0 < ms) await wait(50); };
     const has = t => { for (let k = 0; k < v.buffered.length; k++) if (v.buffered.start(k) <= t + .1 && v.buffered.end(k) >= Math.min(v.duration - .2, t + 2.5)) return true; return false; };
@@ -184,7 +188,7 @@
       if (here() && v.readyState) { v.currentTime = Math.min(v.duration - .1, old.currentTime + .05); await v.play().catch(() => {}); }
     }
     if (mine === asked) modes.classList.remove('loading');
-    if (!here()) { v.remove(); if (mine === asked) s.dark = old.src.endsWith('-night.mp4'); return; }
+    if (!here()) { v.remove(); if (mine === asked) s.dark = old.src.includes('-night.'); return; }
     v.className = ''; videos[i] = v; hold++;
     await anim(v, [{ opacity: 0 }, { opacity: 1 }], 700, { easing: 'ease-in-out' }).finished.catch(() => {});
     old.pause(); old.remove(); if (videos[i] === v && cur === i && mode === 'case' && !RM) playWhenLoaded(i);
@@ -192,7 +196,7 @@
   modes.querySelectorAll('button').forEach((b, k) => b.onclick = () => setNight(!!k));
   /* On the front page the first clip is only downloaded, not opened. The player then finds the file in the browser's cache. */
   let early = null;
-  const warm = i => { if (mode !== 'hero' || busy || early) return; early = new AbortController(); fetch(`video/${file(SITES[i])}.mp4`, { signal: early.signal, priority: 'low' }).then(r => r.blob()).catch(() => {}); };
+  const warm = i => { if (mode !== 'hero' || busy || early) return; early = new AbortController(); fetch(clip(SITES[i]), { signal: early.signal, priority: 'low' }).then(r => r.blob()).catch(() => {}); };
   const load = i => { early?.abort(); const v = videos[i % videos.length]; if (v.preload !== 'auto') { v.preload = 'auto'; v.load(); } };
   /* One download at a time: the video on screen gets the whole connection, the next one starts once it is in,
      and half-loaded ones nobody is watching are let go. */
@@ -200,7 +204,7 @@
   let turn = 0;
   function queue(i) {
     const mine = ++turn, next = (i + 1) % videos.length;
-    setTimeout(() => { if (mine === turn) videos.forEach((v, k) => { if (k !== i && v.preload === 'auto' && !whole(v)) { v.preload = 'none'; v.removeAttribute('src'); v.load(); v.src = `video/${file(SITES[k])}.mp4`; } }); }, 450);
+    setTimeout(() => { if (mine === turn) videos.forEach((v, k) => { if (k !== i && v.preload === 'auto' && !whole(v)) { v.preload = 'none'; v.removeAttribute('src'); v.load(); v.src = clip(SITES[k]); } }); }, 450);
     const look = () => { if (mine !== turn || mode !== 'case') return; whole(videos[i]) || (videos[i].readyState > 2 && videos[i].networkState === 1) ? load(next) : setTimeout(look, 250); };
     setTimeout(look, 600);
   }
@@ -216,7 +220,7 @@
       const now = performance.now(), a = ahead(), left = (v.duration || 1e9) - v.currentTime; if (first < 0) first = a; if (a > got + .05) { got = a; since = now; }
       const rate = now - t0 < 700 ? 0 : (a - first) / ((now - t0) / 1000);   // seconds of video arriving each second, not counting what was already here
       const full = v.networkState === 1 && v.readyState > 2 && a >= 2;   // the browser has all it wants for now and stopped asking
-      const enough = full || a >= left - .2 || (a >= 2 && a + rate * a * .8 >= left);
+      const enough = full || a >= left - .2 || (a >= 2 && a + rate * a * .8 >= left) || (a >= 3 && a + rate * left * .5 >= left);   // last one: the rest arrives in time even at half this speed
       if (!document.hidden && (enough || (now - since > 2500 && v.networkState !== 2) || now - t0 > 12000)) { v.play().then(() => { if (v.paused) setTimeout(check, 300); }, () => setTimeout(check, 700)); return; }
       setTimeout(check, 120);
     };
